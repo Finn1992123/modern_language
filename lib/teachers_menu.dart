@@ -9,6 +9,7 @@ import 'teacher_exercises_page.dart';
 import 'teacher_exercise_results_page.dart';
 import 'teacher_payments.dart';
 import 'teacher_personal_homework_page.dart';
+import 'teacher_student_progress_page.dart';
 
 class TeachersMenuPage extends StatelessWidget {
   const TeachersMenuPage({super.key, required this.role});
@@ -66,6 +67,14 @@ class TeachersMenuPage extends StatelessWidget {
               onTap: () => _openPage(context, const TeacherClassesPage()),
             ),
             if (role == 'headteacher') ...[
+              const SizedBox(height: 12),
+              _TeacherMenuButton(
+                label: 'Λήψη προόδου μαθητών (Excel)',
+                icon: Icons.download_rounded,
+                color: const Color(0xFF16745F),
+                onTap: () =>
+                    _openPage(context, const TeacherStudentProgressPage()),
+              ),
               const SizedBox(height: 12),
               _TeacherMenuButton(
                 label: 'Νέα ανακοίνωση',

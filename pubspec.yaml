@@ -46,6 +46,8 @@ dependencies:
   shared_preferences: ^2.5.5
   # Keep the native plugin available to the Android release registrant.
   flutter_native_splash: ^2.4.7
+  archive: ^4.7.1
+  file_saver: ^0.3.1
 
 dev_dependencies:
   flutter_test:
