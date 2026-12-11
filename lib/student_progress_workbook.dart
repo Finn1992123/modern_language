@@ -39,7 +39,7 @@ Uint8List buildStudentProgressWorkbook(
     index++;
     final name = student.first['student_name'] as String? ?? 'Μαθητής';
     final sheetName = _sheetName(name, usedNames);
-    final notesEnd = 8 + student.length;
+    final notesEnd = 8 + 6 * student.length;
     sheets.write(
       '<sheet name="${_escape(sheetName)}" sheetId="$index" r:id="sheet$index"/>',
     );
@@ -55,17 +55,14 @@ Uint8List buildStudentProgressWorkbook(
       '<Override PartName="/xl/worksheets/sheet$index.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
       '<Override PartName="/xl/drawings/drawing$index.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>',
     );
-    addXml(
-      'xl/worksheets/sheet$index.xml',
-      _worksheet(name, student, notesEnd),
-    );
+    addXml('xl/worksheets/sheet$index.xml', _worksheet(name, student));
     addXml(
       'xl/worksheets/_rels/sheet$index.xml.rels',
       _relationships(
         _relationship('logo', 'drawing', '../drawings/drawing$index.xml'),
       ),
     );
-    addXml('xl/drawings/drawing$index.xml', _logoDrawing);
+    addXml('xl/drawings/drawing$index.xml', _sheetDrawing(notesEnd));
     addXml(
       'xl/drawings/_rels/drawing$index.xml.rels',
       _relationships(_relationship('image', 'image', '../media/logo.png')),
@@ -103,77 +100,100 @@ Uint8List buildStudentProgressWorkbook(
   return ZipEncoder().encodeBytes(archive);
 }
 
-String _worksheet(
-  String name,
-  List<Map<String, dynamic>> student,
-  int notesEnd,
-) {
+const _gradeFields = [
+  ('reading', 'Reading'),
+  ('vocabulary', 'Vocabulary'),
+  ('grammar', 'Grammar'),
+  ('writing', 'Writing'),
+  ('listening', 'Listening'),
+  ('speaking', 'Speaking'),
+  ('homework', 'Homework'),
+  ('effort', 'Effort'),
+];
+
+String _worksheet(String name, List<Map<String, dynamic>> student) {
   final rows = StringBuffer()
-    ..write('<row r="1" ht="80" customHeight="1"/>')
-    ..write(_row(2, 32, _cell('A2', 'Πρόοδος μαθητή', 1)))
-    ..write(_row(3, 32, _cell('A3', name, 2)));
+    ..write('<row r="1" ht="78" customHeight="1"/>')
+    ..write(_row(2, 28, _cell('A2', 'Πρόοδος μαθητή', 1)))
+    ..write(_row(3, 26, _cell('A3', name, 2)));
   final merges = StringBuffer(
     '<mergeCell ref="A2:D2"/><mergeCell ref="A3:D3"/>',
   );
-  for (var index = 0; index < student.length; index++) {
-    final row = student[index];
-    final number = index + 4;
-    final language = _languageName(row['language'] as String);
-    final classes = row['class_names'] ?? '';
-    rows.write(_row(number, 28, _cell('A$number', '$language · $classes', 3)));
+  var number = 4;
+  for (final report in student) {
+    final language = _languageName(report['language'] as String);
+    final classes = report['class_names'] ?? '';
+    rows.write(_row(number, 24, _cell('A$number', '$language · $classes', 4)));
     merges.write('<mergeCell ref="A$number:D$number"/>');
+    number++;
+
+    for (var index = 0; index < _gradeFields.length; index += 2) {
+      final (leftKey, leftLabel) = _gradeFields[index];
+      final (rightKey, rightLabel) = _gradeFields[index + 1];
+      rows.write(
+        _row(
+          number,
+          21,
+          _cell('A$number', leftLabel, 3) +
+              _gradeCell('B$number', report[leftKey] as num?) +
+              _cell('C$number', rightLabel, 3) +
+              _gradeCell('D$number', report[rightKey] as num?),
+        ),
+      );
+      number++;
+    }
+    rows.write(
+      _row(
+        number,
+        23,
+        _cell('A$number', 'Γενικός μέσος όρος', 3) +
+            _gradeCell('C$number', report['overall'] as num?),
+      ),
+    );
+    merges.write(
+      '<mergeCell ref="A$number:B$number"/>'
+      '<mergeCell ref="C$number:D$number"/>',
+    );
+    number++;
   }
 
-  final header = notesEnd - student.length;
-  final firstNote = header + 1;
-  rows.write(
-    _row(
-      header,
-      30,
-      _cell('A$header', 'Γενικός Μ.Ο.', 4) +
-          _cell('B$header', 'Θετικά', 4) +
-          _cell('C$header', 'Αρνητικά', 4) +
-          _cell('D$header', 'Λύσεις', 4),
-    ),
-  );
-  for (var index = 0; index < student.length; index++) {
-    final number = firstNote + index;
-    final grade = student[index]['overall'] as num?;
-    final gradeCell = switch (grade) {
-      _ when student.length > 1 => _cell(
-        'A$number',
-        '${_languageName(student[index]['language'] as String)}\n'
-            '${grade == null ? '-' : '${grade.toStringAsFixed(1)}%'}',
-        5,
+  number++;
+  for (var pair = 0; pair < 2; pair++) {
+    rows.write(_row(number, 26, ''));
+    number++;
+    rows.write(
+      _row(
+        number,
+        108,
+        [
+          'A',
+          'B',
+          'C',
+          'D',
+        ].map((column) => '<c r="$column$number" s="7"/>').join(),
       ),
-      null => _cell('A$number', '-', 5),
-      _ =>
-        '<c r="A$number" s="6"><v>${double.parse(grade.toStringAsFixed(1)) / 100}</v></c>',
-    };
-    final noteCells = [
-      'B',
-      'C',
-      'D',
-    ].map((column) => '<c r="$column$number" s="7"/>').join();
-    rows.write(_row(number, 300 / student.length, gradeCell + noteCells));
+    );
+    merges.write(
+      '<mergeCell ref="A$number:B$number"/>'
+      '<mergeCell ref="C$number:D$number"/>',
+    );
+    number++;
   }
-  for (final column in ['B', 'C', 'D']) {
-    if (notesEnd > firstNote) {
-      merges.write('<mergeCell ref="$column$firstNote:$column$notesEnd"/>');
-    }
-  }
+
   return '<worksheet xmlns="$_spreadsheet" xmlns:r="$_office">'
       '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>'
       '<sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews>'
-      '<cols><col min="1" max="1" width="17" customWidth="1"/>'
-      '<col min="2" max="4" width="22" customWidth="1"/></cols>'
+      '<cols><col min="1" max="4" width="21" customWidth="1"/></cols>'
       '<sheetData>$rows</sheetData><mergeCells>$merges</mergeCells>'
-      '<printOptions horizontalCentered="1"/>'
+      '<printOptions horizontalCentered="1" verticalCentered="1"/>'
       '<pageMargins left="0.35" right="0.35" top="0.4" bottom="0.4" header="0" footer="0"/>'
       '<pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="1"/>'
       '<drawing r:id="logo"/></worksheet>';
 }
 
+String _gradeCell(String reference, num? grade) => grade == null
+    ? _cell(reference, '-', 5)
+    : '<c r="$reference" s="6"><v>${grade / 100}</v></c>';
 String _languageName(String language) => switch (language) {
   'english' => 'Αγγλικά',
   'french' => 'Γαλλικά',
@@ -212,11 +232,53 @@ String _relationships(String content) =>
 String _relationship(String id, String type, String target) =>
     '<Relationship Id="$id" Type="$_office/$type" Target="$target"/>';
 
+String _sheetDrawing(int notesEnd) {
+  final drawing = StringBuffer(_logoDrawing);
+  const boxes = [
+    ('Θετικά σημεία', 'D5EFDA'),
+    ('Τι να συνεχίσουμε να κάνουμε', 'D5EFDA'),
+    ('Περιθώρια βελτίωσης', 'FFD989'),
+    ('Τι μπορούμε να κάνουμε', 'FFD989'),
+  ];
+  for (var index = 0; index < boxes.length; index++) {
+    final (label, color) = boxes[index];
+    final column = index.isEven ? 0 : 2;
+    final row = notesEnd - 4 + 2 * (index ~/ 2);
+    final id = 2 + 2 * index;
+    drawing.write(_roundedShape(id, column, row, label, color));
+    drawing.write(_roundedShape(id + 1, column, row + 1, null, color));
+  }
+  drawing.write('</xdr:wsDr>');
+  return drawing.toString();
+}
+
+String _roundedShape(int id, int column, int row, String? label, String color) {
+  final fill = label == null
+      ? '<a:noFill/><a:ln w="12700"><a:solidFill><a:srgbClr val="$color"/></a:solidFill></a:ln>'
+      : '<a:solidFill><a:srgbClr val="$color"/></a:solidFill><a:ln><a:noFill/></a:ln>';
+  final text = label == null
+      ? ''
+      : '<xdr:txBody><a:bodyPr anchor="ctr"/><a:lstStyle/><a:p>'
+            '<a:pPr algn="ctr"/><a:r><a:rPr lang="el-GR" sz="1100" b="1"/>'
+            '<a:t>${_escape(label)}</a:t></a:r></a:p></xdr:txBody>';
+  // Anchors end just inside the last column to leave a gap between boxes.
+  final endOffset = label == null ? 1320800 : 304800;
+  return '<xdr:twoCellAnchor>'
+      '<xdr:from><xdr:col>$column</xdr:col><xdr:colOff>38100</xdr:colOff>'
+      '<xdr:row>$row</xdr:row><xdr:rowOff>12700</xdr:rowOff></xdr:from>'
+      '<xdr:to><xdr:col>${column + 1}</xdr:col><xdr:colOff>1400000</xdr:colOff>'
+      '<xdr:row>$row</xdr:row><xdr:rowOff>$endOffset</xdr:rowOff></xdr:to>'
+      '<xdr:sp><xdr:nvSpPr><xdr:cNvPr id="$id" name="Box $id"/><xdr:cNvSpPr/></xdr:nvSpPr>'
+      '<xdr:spPr><a:prstGeom prst="roundRect"><a:avLst>'
+      '<a:gd name="adj" fmla="val 7500"/></a:avLst></a:prstGeom>'
+      '$fill</xdr:spPr>$text</xdr:sp><xdr:clientData/></xdr:twoCellAnchor>';
+}
+
 const _logoDrawing =
     '''
 <xdr:wsDr xmlns:xdr="$_drawing/spreadsheetDrawing" xmlns:a="$_drawing/main" xmlns:r="$_office">
   <xdr:oneCellAnchor>
-    <xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>
+    <xdr:from><xdr:col>1</xdr:col><xdr:colOff>685800</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>
     <xdr:ext cx="1524000" cy="914400"/>
     <xdr:pic>
       <xdr:nvPicPr><xdr:cNvPr id="1" name="Modern Language"/><xdr:cNvPicPr/></xdr:nvPicPr>
@@ -225,13 +287,11 @@ const _logoDrawing =
     </xdr:pic>
     <xdr:clientData/>
   </xdr:oneCellAnchor>
-</xdr:wsDr>
 ''';
 
 const _styles =
     '''
 <styleSheet xmlns="$_spreadsheet">
-  <numFmts count="1"><numFmt numFmtId="164" formatCode="0.0%"/></numFmts>
   <fonts count="4">
     <font><sz val="11"/><name val="Calibri"/></font>
     <font><b/><sz val="22"/><color rgb="FF173A8A"/><name val="Calibri"/></font>
@@ -250,13 +310,13 @@ const _styles =
   <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
   <cellXfs count="8">
     <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
-    <xf fontId="1" xfId="0" applyFont="1"/>
-    <xf fontId="2" xfId="0" applyFont="1" applyAlignment="1"><alignment wrapText="1"/></xf>
-    <xf xfId="0" applyAlignment="1"><alignment wrapText="1"/></xf>
+    <xf fontId="1" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf fontId="2" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
     <xf fontId="3" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
-    <xf borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top" wrapText="1"/></xf>
-    <xf numFmtId="164" fontId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top"/></xf>
-    <xf borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
+    <xf borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="9" fontId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
   </cellXfs>
   <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>
