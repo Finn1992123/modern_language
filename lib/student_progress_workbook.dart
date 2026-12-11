@@ -113,7 +113,7 @@ const _gradeFields = [
 
 String _worksheet(String name, List<Map<String, dynamic>> student) {
   final rows = StringBuffer()
-    ..write('<row r="1" ht="78" customHeight="1"/>')
+    ..write('<row r="1" ht="174" customHeight="1"/>')
     ..write(_row(2, 28, _cell('A2', 'Πρόοδος μαθητή', 1)))
     ..write(_row(3, 26, _cell('A3', name, 2)));
   final merges = StringBuffer(
@@ -123,7 +123,14 @@ String _worksheet(String name, List<Map<String, dynamic>> student) {
   for (final report in student) {
     final language = _languageName(report['language'] as String);
     final classes = report['class_names'] ?? '';
-    rows.write(_row(number, 24, _cell('A$number', '$language · $classes', 4)));
+    rows.write(
+      _row(
+        number,
+        24,
+        '${_cell('A$number', '$language · $classes', 4)}'
+        '<c r="B$number" s="4"/><c r="C$number" s="4"/><c r="D$number" s="4"/>',
+      ),
+    );
     merges.write('<mergeCell ref="A$number:D$number"/>');
     number++;
 
@@ -134,9 +141,9 @@ String _worksheet(String name, List<Map<String, dynamic>> student) {
         _row(
           number,
           21,
-          _cell('A$number', leftLabel, 3) +
+          _cell('A$number', leftLabel, 5) +
               _gradeCell('B$number', report[leftKey] as num?) +
-              _cell('C$number', rightLabel, 3) +
+              _cell('C$number', rightLabel, 5) +
               _gradeCell('D$number', report[rightKey] as num?),
         ),
       );
@@ -146,8 +153,10 @@ String _worksheet(String name, List<Map<String, dynamic>> student) {
       _row(
         number,
         23,
-        _cell('A$number', 'Γενικός μέσος όρος', 3) +
-            _gradeCell('C$number', report['overall'] as num?),
+        '${_cell('A$number', 'Γενικός μέσος όρος', 5)}'
+        '<c r="B$number" s="5"/>'
+        '${_gradeCell('C$number', report['overall'] as num?)}'
+        '<c r="D$number" s="5"/>',
       ),
     );
     merges.write(
@@ -235,10 +244,10 @@ String _relationship(String id, String type, String target) =>
 String _sheetDrawing(int notesEnd) {
   final drawing = StringBuffer(_logoDrawing);
   const boxes = [
-    ('Θετικά σημεία', 'D5EFDA'),
-    ('Τι να συνεχίσουμε να κάνουμε', 'D5EFDA'),
-    ('Περιθώρια βελτίωσης', 'FFD989'),
-    ('Τι μπορούμε να κάνουμε', 'FFD989'),
+    ('Θετικά σημεία', 'E3F3DF'),
+    ('Τι να συνεχίσουμε να κάνουμε', 'E3F3DF'),
+    ('Περιθώρια βελτίωσης', 'FFF3CC'),
+    ('Τι μπορούμε να κάνουμε', 'FFF3CC'),
   ];
   for (var index = 0; index < boxes.length; index++) {
     final (label, color) = boxes[index];
@@ -278,8 +287,8 @@ const _logoDrawing =
     '''
 <xdr:wsDr xmlns:xdr="$_drawing/spreadsheetDrawing" xmlns:a="$_drawing/main" xmlns:r="$_office">
   <xdr:oneCellAnchor>
-    <xdr:from><xdr:col>1</xdr:col><xdr:colOff>685800</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>
-    <xdr:ext cx="1524000" cy="914400"/>
+    <xdr:from><xdr:col>0</xdr:col><xdr:colOff>1323975</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>
+    <xdr:ext cx="3143250" cy="1885950"/>
     <xdr:pic>
       <xdr:nvPicPr><xdr:cNvPr id="1" name="Modern Language"/><xdr:cNvPicPr/></xdr:nvPicPr>
       <xdr:blipFill><a:blip r:embed="image"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>
@@ -296,16 +305,16 @@ const _styles =
     <font><sz val="11"/><name val="Calibri"/></font>
     <font><b/><sz val="22"/><color rgb="FF173A8A"/><name val="Calibri"/></font>
     <font><b/><sz val="16"/><name val="Calibri"/></font>
-    <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
+    <font><b/><sz val="11"/><color rgb="FF173A8A"/><name val="Calibri"/></font>
   </fonts>
   <fills count="3">
     <fill><patternFill patternType="none"/></fill>
     <fill><patternFill patternType="gray125"/></fill>
-    <fill><patternFill patternType="solid"><fgColor rgb="FF173A8A"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFD7ECFA"/><bgColor indexed="64"/></patternFill></fill>
   </fills>
   <borders count="2">
     <border><left/><right/><top/><bottom/><diagonal/></border>
-    <border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/><diagonal/></border>
+    <border><left style="thin"><color rgb="FF000000"/></left><right style="thin"><color rgb="FF000000"/></right><top style="thin"><color rgb="FF000000"/></top><bottom style="thin"><color rgb="FF000000"/></bottom><diagonal/></border>
   </borders>
   <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
   <cellXfs count="8">
